@@ -1,0 +1,27 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+env/
+venv/
+.venv/
+
+# OS files
+.DS_Store
+
+# CLIP model cache
+.cache/
+~/.cache/
+
+# Video outputs and generated metadata
+output/
+*.mp4
+*.avi
+*.mov
+*.json
+
+# IDE settings
+.vscode/
+.idea/
