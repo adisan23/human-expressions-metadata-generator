@@ -5,8 +5,8 @@ from tkinter import filedialog as fd
 from tkinter import messagebox as mb
 from tkinter.messagebox import showinfo
 import threading  
-#from video_processor import process_video
-from main import process_video_combined as process_video
+#from video_processor import pipeline_runner_process_video
+from pipeline_utils.pipeline_runner import pipeline_runner_process_video
 
 root = tk.Tk()
 
@@ -58,7 +58,7 @@ def run_processing():
     
 def process_thread(video):
     status_label.config(text="Processing...")
-    success = process_video(video, debug_enabled.get())  # Call backend function (define this in main.py)
+    success = pipeline_runner_process_video(video, debug_enabled.get())  # Call backend function (define this in main.py)
     if success:
         status_label.config(text="Done! Metadata saved to output.")
         mb.showinfo("Success", "Processing complete!")

@@ -11,9 +11,8 @@ class CLIPDetector:
         # Prompts to detect
         self.text_prompts = [
             "a person scratching their head",
-            "a person pointing",
-            "a person with both hands down",
-            "a person raising one arm"
+            "a person is thinking",
+            "a confused person",
         ]
 
         self.text_tokens = clip.tokenize(self.text_prompts).to(self.device)
