@@ -1,4 +1,7 @@
 import cv2
+import os
+import pathlib
+import numpy as np
 
 from mediapipe_utils.mediapipe_detector import (
     mediapipe_detector_init_detectors,
@@ -17,23 +20,24 @@ from pipeline_utils.pipeline_helpers import (
 )
 
 from pipeline_utils.pipeline_emotions_classifier import(
-    pipeline_emotions_classifier_classify
+    pipeline_emotions_classifier_classify,
 )
 
 from clip_utils.clip_detector import CLIPDetector
 
 
-
-
-
-def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled, fps, frame_num):
+def is_frame_similar(current_frame, last_frame, threshold=15.0):
     """
-    Process a single frame:
-    - Run MediaPipe detectors
-    - Detect gestures
-    - Get CLIP caption
-    - Build metadata for this frame
+    Check if two frames are visually similar using pixel-wise absolute difference.
     """
+    if last_frame is None:
+        return False
+    diff = cv2.absdiff(current_frame, last_frame)
+    mean_diff = np.mean(diff)
+    return mean_diff < threshold
+
+
+def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled, fps, frame_num, reuse_clip_caption=None):
     pose = detectors["pose"]
     hands = detectors["hands"]
     face = detectors["face"]
@@ -52,38 +56,36 @@ def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled
     gestures = mediapipe_gestures_analyser_detect_gestures(pose_landmarks)
     pose_desc = mediapipe_gestures_analyser_format_gestures_to_text(gestures)
 
-    clip_desc = clip_detector.get_description(frame)
+    # Use existing caption if passed from similar frame
+    if reuse_clip_caption is not None:
+        clip_desc = reuse_clip_caption
+    else:
+        clip_desc = clip_detector.get_description(frame)
 
-    emotion = pipeline_emotions_classifier_classify(gestures, clip_desc)
+    emotions = pipeline_emotions_classifier_classify(gestures, clip_desc, use_llm=True)
+    emotions_list = [e.value for e in emotions]
+    description = f"Mediapipe pose: {pose_desc}; CLIP: {clip_desc}"
 
-    description = f"Mediapipe pose: {pose_desc}; CLIP: {clip_desc}; Emotion by classifier: {emotion.value}"
     timestamp = frame_num / fps
 
+    result = {
+        "frame": frame_num,
+        "timestamp": round(timestamp, 2),
+        "description": description,
+        "emotions": emotions_list
+    }
+
     if debug_enabled:
-        return {
-            "frame": frame_num,
-            "timestamp": round(timestamp, 2),
+        result.update({
             "pose_landmarks": pose_landmarks,
             "hand_landmarks": hands_landmarks,
-            "face_landmarks": face_landmarks,
-            "description": description
-        }
-    else:
-        return {
-            "frame": frame_num,
-            "timestamp": round(timestamp, 2),
-            "description": description
-        }
+            "face_landmarks": face_landmarks
+        })
+
+    return result, clip_desc
 
 
 def pipeline_runner_process_video(video_path, debug_enabled):
-    """
-    High-level orchestrator:
-    - Opens video
-    - Loops frames
-    - Calls process_frame for each
-    - Saves JSON to output folder
-    """
     try:
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
@@ -99,27 +101,33 @@ def pipeline_runner_process_video(video_path, debug_enabled):
 
         metadata = []
         frame_num = 0
+        last_clip_caption = None
+        last_frame = None
+
+        if debug_enabled:
+            video_name = pathlib.Path(video_path).stem
+            frame_output_dir = f"output/{video_name}"
+            os.makedirs(frame_output_dir, exist_ok=True)
 
         while True:
             ret, frame = cap.read()
             if not ret:
                 break
 
-            frame_metadata = pipeline_runner_process_frame(
-                frame, detectors, clip_detector, debug_enabled, fps, frame_num
+            reuse_clip_caption = last_clip_caption if is_frame_similar(frame, last_frame) else None
+
+            if debug_enabled:
+                frame_path = os.path.join(frame_output_dir, f"{frame_num}.jpg")
+                cv2.imwrite(frame_path, frame)
+
+            frame_metadata, caption_used = pipeline_runner_process_frame(
+                frame, detectors, clip_detector, debug_enabled, fps, frame_num, reuse_clip_caption
             )
 
-       
-
-
-
+            last_clip_caption = caption_used
+            last_frame = frame.copy()
             metadata.append(frame_metadata)
-
             frame_num += 1
-
-            # Limit for testing, optional:
-            # if frame_num >= 100:
-            #     break
 
         cap.release()
         detectors["pose"].close()
