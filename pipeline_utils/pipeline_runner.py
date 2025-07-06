@@ -19,7 +19,7 @@ from pipeline_utils.pipeline_helpers import (
     pipeline_helpers_analyser_create_output_file,
 )
 
-from pipeline_utils.pipeline_emotions_classifier import(
+from pipeline_utils.pipeline_emotions_classifier import (
     pipeline_emotions_classifier_classify,
 )
 
@@ -53,10 +53,9 @@ def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled
     hands_landmarks = mediapipe_detector_extract_hands_landmarks(hands_results)
     face_landmarks = mediapipe_detector_extract_face_landmarks(face_results)
 
-    gestures = mediapipe_gestures_analyser_detect_gestures(pose_landmarks)
+    gestures = mediapipe_gestures_analyser_detect_gestures(pose_landmarks, face_landmarks)
     pose_desc = mediapipe_gestures_analyser_format_gestures_to_text(gestures)
 
-    # Use existing caption if passed from similar frame
     if reuse_clip_caption is not None:
         clip_desc = reuse_clip_caption
     else:
@@ -103,13 +102,15 @@ def pipeline_runner_process_video(video_path, debug_enabled):
         frame_num = 0
         last_clip_caption = None
         last_frame = None
+        frame_interval = int(fps)  # Process 1 frame per second
 
         if debug_enabled:
             video_name = pathlib.Path(video_path).stem
             frame_output_dir = f"output/{video_name}"
             os.makedirs(frame_output_dir, exist_ok=True)
 
-        while True:
+        while frame_num < frame_count:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, frame_num)
             ret, frame = cap.read()
             if not ret:
                 break
@@ -127,7 +128,8 @@ def pipeline_runner_process_video(video_path, debug_enabled):
             last_clip_caption = caption_used
             last_frame = frame.copy()
             metadata.append(frame_metadata)
-            frame_num += 1
+
+            frame_num += frame_interval
 
         cap.release()
         detectors["pose"].close()
