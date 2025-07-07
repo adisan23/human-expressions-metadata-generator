@@ -2,6 +2,7 @@ import cv2
 import os
 import pathlib
 import numpy as np
+from yolo_utils.yolo_detector import YOLODetector
 
 from mediapipe_utils.mediapipe_detector import (
     mediapipe_detector_init_detectors,
@@ -25,6 +26,8 @@ from pipeline_utils.pipeline_emotions_classifier import (
 
 from clip_utils.clip_detector import CLIPDetector
 
+#init Yolo detector
+yolo_detector = YOLODetector()
 
 def is_frame_similar(current_frame, last_frame, threshold=15.0):
     """
@@ -37,49 +40,68 @@ def is_frame_similar(current_frame, last_frame, threshold=15.0):
     return mean_diff < threshold
 
 
-def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled, fps, frame_num, reuse_clip_caption=None):
+def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir):
+   
+    result = []
+   
     pose = detectors["pose"]
     hands = detectors["hands"]
     face = detectors["face"]
     mp_pose = detectors["mp_pose"]
 
-    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    person_id = 1 #the person recognised 
 
-    pose_results = pose.process(rgb)
-    hands_results = hands.process(rgb)
-    face_results = face.process(rgb)
+    cropped_frames = yolo_detector.crop_persons(frame)
 
-    pose_landmarks = mediapipe_detector_extract_pose_landmarks(pose_results, mp_pose)
-    hands_landmarks = mediapipe_detector_extract_hands_landmarks(hands_results)
-    face_landmarks = mediapipe_detector_extract_face_landmarks(face_results)
+    print(f"number of persons in frame {len(cropped_frames)}")
 
-    gestures = mediapipe_gestures_analyser_detect_gestures(pose_landmarks, face_landmarks)
-    pose_desc = mediapipe_gestures_analyser_format_gestures_to_text(gestures)
+    if not cropped_frames:
+        print(f"[Warning] No persons detected in frame {frame_num}")
+        return [], None  
 
-    if reuse_clip_caption is not None:
-        clip_desc = reuse_clip_caption
-    else:
-        clip_desc = clip_detector.get_description(frame)
+    for cropped_frame in cropped_frames:
 
-    emotions = pipeline_emotions_classifier_classify(gestures, clip_desc, use_llm=True)
-    emotions_list = [e.value for e in emotions]
-    description = f"Mediapipe pose: {pose_desc}; CLIP: {clip_desc}"
+        if debug_enabled:
+            person_path = os.path.join(frame_output_dir, f"{frame_num}_person{person_id}.jpg")
+            cv2.imwrite(person_path, cropped_frame)
 
-    timestamp = frame_num / fps
+        rgb = cv2.cvtColor(cropped_frame, cv2.COLOR_BGR2RGB)
 
-    result = {
-        "frame": frame_num,
-        "timestamp": round(timestamp, 2),
-        "description": description,
-        "emotions": emotions_list
-    }
+        pose_results = pose.process(rgb)
+        hands_results = hands.process(rgb)
+        face_results = face.process(rgb)
 
-    if debug_enabled:
-        result.update({
-            "pose_landmarks": pose_landmarks,
-            "hand_landmarks": hands_landmarks,
-            "face_landmarks": face_landmarks
+        pose_landmarks = mediapipe_detector_extract_pose_landmarks(pose_results, mp_pose)
+        hands_landmarks = mediapipe_detector_extract_hands_landmarks(hands_results)
+        face_landmarks = mediapipe_detector_extract_face_landmarks(face_results)
+
+        gestures = mediapipe_gestures_analyser_detect_gestures(pose_landmarks, face_landmarks)
+        pose_desc = mediapipe_gestures_analyser_format_gestures_to_text(gestures)
+
+        clip_desc = clip_detector.get_description(cropped_frame)
+
+        emotions = pipeline_emotions_classifier_classify(gestures, clip_desc, use_llm=True)
+        emotions_list = [e.value for e in emotions]
+        description = f"Mediapipe pose: {pose_desc}; CLIP: {clip_desc}"
+
+        timestamp = frame_num / fps
+
+        result.append( {
+            "person num": person_id,
+            "frame": frame_num,
+            "timestamp": round(timestamp, 2),
+            "description": description,
+            "emotions": emotions_list
         })
+
+        if debug_enabled:
+            result[-1].update({
+                "pose_landmarks": pose_landmarks,
+                "hand_landmarks": hands_landmarks,
+                "face_landmarks": face_landmarks
+            })
+
+        person_id += 1 #increment number at the end
 
     return result, clip_desc
 
@@ -95,19 +117,21 @@ def pipeline_runner_process_video(video_path, debug_enabled):
         frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         print(f"FPS: {fps} | Total Frames: {frame_count}")
 
+        #get the frame output director
+        video_name = pathlib.Path(video_path).stem
+        frame_output_dir = f"output/{video_name}"
+        os.makedirs(frame_output_dir, exist_ok=True)
+
+
         detectors = mediapipe_detector_init_detectors()
         clip_detector = CLIPDetector()
 
         metadata = []
         frame_num = 0
-        last_clip_caption = None
-        last_frame = None
+        #last_clip_caption = None
+        #last_frame = None
         frame_interval = int(fps)  # Process 1 frame per second
-
-        if debug_enabled:
-            video_name = pathlib.Path(video_path).stem
-            frame_output_dir = f"output/{video_name}"
-            os.makedirs(frame_output_dir, exist_ok=True)
+        
 
         while frame_num < frame_count:
             cap.set(cv2.CAP_PROP_POS_FRAMES, frame_num)
@@ -115,19 +139,19 @@ def pipeline_runner_process_video(video_path, debug_enabled):
             if not ret:
                 break
 
-            reuse_clip_caption = last_clip_caption if is_frame_similar(frame, last_frame) else None
+            #reuse_clip_caption = last_clip_caption if is_frame_similar(frame, last_frame) else None
 
             if debug_enabled:
                 frame_path = os.path.join(frame_output_dir, f"{frame_num}.jpg")
                 cv2.imwrite(frame_path, frame)
 
             frame_metadata, caption_used = pipeline_runner_process_frame(
-                frame, detectors, clip_detector, debug_enabled, fps, frame_num, reuse_clip_caption
+                frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir
             )
 
-            last_clip_caption = caption_used
-            last_frame = frame.copy()
-            metadata.append(frame_metadata)
+            #last_clip_caption = caption_used
+            #last_frame = frame.copy()
+            metadata.extend(frame_metadata)
 
             frame_num += frame_interval
 

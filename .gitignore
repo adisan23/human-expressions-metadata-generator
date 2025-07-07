@@ -25,3 +25,6 @@ output/
 # IDE settings
 .vscode/
 .idea/
+
+# Yolo model
+*.pt
