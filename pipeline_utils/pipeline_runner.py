@@ -26,8 +26,11 @@ from pipeline_utils.pipeline_emotions_classifier import (
 
 from clip_utils.clip_detector import CLIPDetector
 
+#Set Yolo Confidence
+YOLO_CONFIDENCE = 0.7
+
 #init Yolo detector
-yolo_detector = YOLODetector()
+yolo_detector = YOLODetector(confidence=YOLO_CONFIDENCE)
 
 def is_frame_similar(current_frame, last_frame, threshold=15.0):
     """
