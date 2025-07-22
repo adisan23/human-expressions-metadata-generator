@@ -43,7 +43,7 @@ def is_frame_similar(current_frame, last_frame, threshold=15.0):
     return mean_diff < threshold
 
 
-def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir):
+def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir, save_frames):
    
     result = []
    
@@ -64,7 +64,7 @@ def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled
 
     for cropped_frame in cropped_frames:
 
-        if debug_enabled:
+        if save_frames:
             person_path = os.path.join(frame_output_dir, f"{frame_num}_person{person_id}.jpg")
             cv2.imwrite(person_path, cropped_frame)
 
@@ -109,7 +109,7 @@ def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled
     return result, clip_desc
 
 
-def pipeline_runner_process_video(video_path, debug_enabled):
+def pipeline_runner_process_video(video_path, debug_enabled, save_frames):
     try:
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
@@ -144,12 +144,12 @@ def pipeline_runner_process_video(video_path, debug_enabled):
 
             #reuse_clip_caption = last_clip_caption if is_frame_similar(frame, last_frame) else None
 
-            if debug_enabled:
+            if save_frames:
                 frame_path = os.path.join(frame_output_dir, f"{frame_num}.jpg")
                 cv2.imwrite(frame_path, frame)
 
             frame_metadata, caption_used = pipeline_runner_process_frame(
-                frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir
+                frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir, save_frames
             )
 
             #last_clip_caption = caption_used
