@@ -13,10 +13,13 @@ root = tk.Tk()
 #debug variable, set it as false by default
 debug_enabled = tk.BooleanVar(value=False)
 
+#debug variable for saving frames and cropped images of people found by yolo while processing
+save_frames = tk.BooleanVar(value=False)
+
 # Create window 
 root.title("Human Expression Metadata Generator")
 root.resizable(False, False)
-root.geometry('300x200')
+root.geometry('400x250')
 
 
 # Variable to store selected file
@@ -58,7 +61,7 @@ def run_processing():
     
 def process_thread(video):
     status_label.config(text="Processing...")
-    success = pipeline_runner_process_video(video, debug_enabled.get())  # Call backend function (define this in main.py)
+    success = pipeline_runner_process_video(video, debug_enabled.get(), save_frames.get())  # Call backend function (define this in main.py)
     if success:
         status_label.config(text="Done! Metadata saved to output.")
         mb.showinfo("Success", "Processing complete!")
@@ -86,6 +89,9 @@ status_label.pack(pady=5)
 debug_checkbox = ttk.Checkbutton(root, text = "Debug mode", variable=debug_enabled, onvalue=True, offvalue=False)
 debug_checkbox.pack(pady=5)
 
+# Save Cropped Images Checkbox
+save_frames_checkbox = ttk.Checkbutton(root, text = "Save frames", variable=save_frames, onvalue=True, offvalue=False)
+save_frames_checkbox.pack(pady=5)
 
 root.mainloop()
 
