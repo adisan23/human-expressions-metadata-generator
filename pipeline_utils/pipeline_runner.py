@@ -26,6 +26,8 @@ from pipeline_utils.pipeline_emotions_classifier import (
 
 from clip_utils.clip_detector import CLIPDetector
 
+from pdf_report_generator import generate_emotion_pdf
+
 #Set Yolo Confidence
 YOLO_CONFIDENCE = 0.7
 
@@ -109,7 +111,7 @@ def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled
     return result, clip_desc
 
 
-def pipeline_runner_process_video(video_path, debug_enabled, save_frames):
+def pipeline_runner_process_video(video_path, debug_enabled, save_frames = False, generate_pdf_report = False):
     try:
         cap = cv2.VideoCapture(video_path)
         if not cap.isOpened():
@@ -164,6 +166,9 @@ def pipeline_runner_process_video(video_path, debug_enabled, save_frames):
         detectors["face"].close()
 
         pipeline_helpers_analyser_create_output_file(video_path, metadata, debug_enabled)
+
+        if generate_pdf_report:
+            generate_emotion_pdf(metadata, frame_output_dir, video_title=video_name)
 
         return True
 
