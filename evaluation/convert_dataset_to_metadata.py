@@ -5,7 +5,7 @@ import cv2
 # RAVDESS emotion code to Ekman emotion label
 emotion_code_map = {
     "01": "neutral",
-    "02": "neutral",     # calm → neutral
+    "02": "neutral",     # calm is considered neutral
     "03": "enjoyment",
     "04": "sadness",
     "05": "anger",
