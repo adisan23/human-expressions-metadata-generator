@@ -9,6 +9,10 @@ from sklearn.metrics import confusion_matrix, ConfusionMatrixDisplay, classifica
 
 ALL_EMOTIONS = ["neutral", "enjoyment", "sadness", "anger", "fear", "disgust", "surprise"]
 
+# Create evaluation output directory
+OUTPUT_DIR = os.path.join(os.getcwd(), "evaluation_results")
+os.makedirs(OUTPUT_DIR, exist_ok=True)
+
 def load_metadata(path):
     with open(path, 'r') as f:
         data = json.load(f)
@@ -37,9 +41,14 @@ def evaluate(auto_data, manual_data):
             partial_matches += 1
             match_type = "Partial"
 
-        auto = next(iter(auto_emotions), "none")
-        manual = next(iter(manual_emotions), "none")
-        confusion_pairs.append((manual, auto))
+        for expected in manual_emotions:
+            if expected in ALL_EMOTIONS:
+                matched_pred = expected if expected in auto_emotions else (
+                    next(iter(auto_emotions), "none") if auto_emotions else "none"
+                )
+                confusion_pairs.append((expected, matched_pred))
+        if not manual_emotions:
+            confusion_pairs.append(("none", next(iter(auto_emotions), "none") if auto_emotions else "none"))
 
         correctness_log.append((key, list(auto_emotions), list(manual_emotions), match_type))
 
@@ -74,17 +83,17 @@ def plot_confusion_and_metrics(confusion_data, title="Confusion Matrix", out_pre
     disp.plot(ax=ax, cmap="Blues", values_format='d')
     plt.title(title)
     plt.tight_layout()
-    fig.savefig(f"{out_prefix}_confusion_matrix.png")
+    fig.savefig(os.path.join(OUTPUT_DIR, f"{out_prefix}_confusion_matrix.png"))
     plt.show()
 
     report_dict = classification_report(y_true, y_pred, labels=ALL_EMOTIONS, output_dict=True, zero_division=0)
     report_txt = classification_report(y_true, y_pred, labels=ALL_EMOTIONS, zero_division=0)
 
-    with open(f"{out_prefix}_classification_report.txt", "w") as f:
+    with open(os.path.join(OUTPUT_DIR, f"{out_prefix}_classification_report.txt"), "w") as f:
         f.write(report_txt)
 
     report_df = pd.DataFrame(report_dict).transpose()
-    report_df.to_csv(f"{out_prefix}_classification_report.csv", index=True)
+    report_df.to_csv(os.path.join(OUTPUT_DIR, f"{out_prefix}_classification_report.csv"), index=True)
 
     if "f1-score" in report_df.columns:
         f1s = report_df.loc[ALL_EMOTIONS, "f1-score"]
@@ -95,7 +104,7 @@ def plot_confusion_and_metrics(confusion_data, title="Confusion Matrix", out_pre
         plt.ylabel("F1 Score")
         plt.xticks(rotation=45)
         plt.tight_layout()
-        plt.savefig(f"{out_prefix}_f1_scores.png")
+        plt.savefig(os.path.join(OUTPUT_DIR, f"{out_prefix}_f1_scores.png"))
         plt.show()
 
 class MetadataEvaluatorApp:
@@ -158,7 +167,7 @@ class MetadataEvaluatorApp:
                 "Completeness": r["completeness"]
             } for r in summary
         ])
-        out_csv = os.path.join(os.getcwd(), "batch_evaluation_summary.csv")
+        out_csv = os.path.join(OUTPUT_DIR, "batch_evaluation_summary.csv")
         df.to_csv(out_csv, index=False)
 
         plot_confusion_and_metrics(overall_confusion, title="Overall Confusion Matrix", out_prefix="batch")
