@@ -3,102 +3,90 @@ import os
 from tkinter import ttk
 from tkinter import filedialog as fd
 from tkinter import messagebox as mb
-from tkinter.messagebox import showinfo
-import threading  
-#from video_processor import pipeline_runner_process_video
+import threading
 from pipeline_utils.pipeline_runner import pipeline_runner_process_video
 
 root = tk.Tk()
 
-#debug variable, set it as false by default
+# Debug variables
 debug_enabled = tk.BooleanVar(value=False)
-
-#debug variable for saving frames and cropped images of people found by yolo while processing
 save_frames = tk.BooleanVar(value=False)
-
-#flag variable for generating PDF report in pipeline
 generate_pdf_report = tk.BooleanVar(value=False)
 
-# Create window 
+# Window config
 root.title("Human Expression Metadata Generator")
 root.resizable(False, False)
-root.geometry('400x250')
+root.geometry('400x300')
 
+# Store selected files
+selected_files = []
 
-# Variable to store selected file
-selected_file = tk.StringVar()
-
-# Functions
+# Function to select multiple video files
 def select_file():
     filetypes = (
-        ('VIdeo files', '*.mp4 *.avi *.mov'),
+        ('Video files', '*.mp4 *.avi *.mov'),
     )
 
-    filename = fd.askopenfilename(
-        title='Open a file',
+    filenames = fd.askopenfilenames(
+        title='Select video files',
         initialdir='/',
         filetypes=filetypes)
 
-    if filename:
-        selected_file.set(filename)
+    if filenames:
+        global selected_files
+        selected_files = list(filenames)
+        file_label.config(text=f"{len(selected_files)} file(s) selected.")
         mb.showinfo(
-            title='Selected file',
-            message =f'Selected: {filename}'
+            title='Files Selected',
+            message="\n".join(os.path.basename(f) for f in selected_files[:5]) + 
+                    ("\n..." if len(selected_files) > 5 else "")
         )
 
-
+# Function to run processing thread
 def run_processing():
-    video = selected_file.get()
-    if not video:
-        mb.showerror("Error", "Please select a video file first!")
-        return
-       # Use threading to avoid freezing the GUI
-
-    ext = os.path.splitext(video)[1].lower()
-    if ext not in ['.mp4', '.avi', '.mov']:
-        mb.showerror("Invalid File", "Unsupported file type. Please select an MP4, AVI, or MOV video.")
+    if not selected_files:
+        mb.showerror("Error", "Please select at least one video file.")
         return
 
-    thread = threading.Thread(target=process_thread, args=(video,))
+    thread = threading.Thread(target=process_thread)
     thread.start()
-    
-def process_thread(video):
-    status_label.config(text="Processing...")
-    success = pipeline_runner_process_video(video, debug_enabled.get(), save_frames.get(), generate_pdf_report.get())  # Call backend function (define this in main.py)
-    if success:
-        status_label.config(text="Done! Metadata saved to output.")
-        mb.showinfo("Success", "Processing complete!")
-    else:
-        status_label.config(text="Error during processing.")
-        mb.showerror("Error", "Something went wrong!")
 
-# Open button
-open_button = ttk.Button(root, text='Open a File', command=select_file)
-open_button.pack(pady=10)
+# Background processing logic
+def process_thread():
+    for video in selected_files:
+        status_label.config(text=f"Processing {os.path.basename(video)}...")
+        ext = os.path.splitext(video)[1].lower()
+        if ext not in ['.mp4', '.avi', '.mov']:
+            continue
 
-# Show selected file path
-file_label = ttk.Label(root, textvariable=selected_file, wraplength=380)
+        success = pipeline_runner_process_video(
+            video, 
+            debug_enabled.get(), 
+            save_frames.get(), 
+            generate_pdf_report.get()
+        )
+
+        if not success:
+            status_label.config(text=f"Failed: {os.path.basename(video)}")
+            mb.showerror("Error", f"Failed to process: {os.path.basename(video)}")
+            return
+
+    status_label.config(text="All videos processed.")
+    mb.showinfo("Success", "All selected videos have been processed!")
+
+# UI layout
+ttk.Button(root, text='Select Video File(s)', command=select_file).pack(pady=10)
+
+file_label = ttk.Label(root, text="No files selected", wraplength=380)
 file_label.pack(pady=5)
 
-# Process Button
-process_button = ttk.Button(root, text='Process Video', command=run_processing)
-process_button.pack(pady=10)
+ttk.Button(root, text='Process Video(s)', command=run_processing).pack(pady=10)
 
-# Status Label
 status_label = ttk.Label(root, text="", foreground="blue")
 status_label.pack(pady=5)
 
-# Debug Checkbox
-debug_checkbox = ttk.Checkbutton(root, text = "Debug mode", variable=debug_enabled, onvalue=True, offvalue=False)
-debug_checkbox.pack(pady=5)
-
-# Save Cropped Images Checkbox
-save_frames_checkbox = ttk.Checkbutton(root, text = "Save frames", variable=save_frames, onvalue=True, offvalue=False)
-save_frames_checkbox.pack(pady=5)
-
-# Generate PDF Report Checkbox
-generate_pdf_report_checkbox = ttk.Checkbutton(root, text = "Generate PDF Report", variable=generate_pdf_report, onvalue=True, offvalue=False)
-generate_pdf_report_checkbox.pack(pady=5)
+ttk.Checkbutton(root, text="Debug mode", variable=debug_enabled).pack(pady=2)
+ttk.Checkbutton(root, text="Save frames", variable=save_frames).pack(pady=2)
+ttk.Checkbutton(root, text="Generate PDF Report", variable=generate_pdf_report).pack(pady=2)
 
 root.mainloop()
-
