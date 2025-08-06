@@ -106,8 +106,6 @@ def mediapipe_gestures_analyser_detect_gestures(pose_landmarks, face_landmarks=N
 
     return gestures
 
-#Formatter & Wrapper
-
 def mediapipe_gestures_analyser_format_gestures_to_text(gestures):
     return ", ".join([gesture.value for gesture, detected in gestures.items() if detected])
 
