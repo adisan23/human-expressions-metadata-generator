@@ -12,14 +12,14 @@ A pipeline for detecting and analysing human expressions and generating structur
 
 1. Create environment using Anaconda:
 
-   ```bash
+   ```
    conda create -n expressions python=3.10
    conda activate expressions
    ```  
 
 3. Install Python libraries:
 
-   ```bash
+   ```
    pip install -r requirements.txt
    ```
 
