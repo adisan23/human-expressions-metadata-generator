@@ -4,3 +4,8 @@ torch
 clip-by-openai
 Pillow
 tk
+ultralytics
+fpdf
+matplotlib
+pandas
+scikit-learn
