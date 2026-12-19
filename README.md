@@ -2,42 +2,48 @@
 
 A pipeline for detecting and analysing human expressions and generating structured metadata from videos.
 
+## Architecture
+
+- **Person Detection:** YOLOv8 (`yolo_utils/`)
+- **Landmark & Gesture Analysis:** MediaPipe Pose, Hands, and Face (`mediapipe_utils/`)
+- **Scene/Expression Context:** CLIP (`clip_utils/`)
+- **Reasoning & Classification:** Ollama / LLaMA (`llama_utils/`, `pipeline_utils/`)
+- **UI & Reporting:** Tkinter desktop UI (`ui.py`) and PDF report export (`pdf_report_generator.py`)
+
 ## Requirements
 
 - Python 3.10 (recommended: Anaconda)
-- CUDA-enabled NVIDIA GPU
 - Ollama
+- CUDA-enabled NVIDIA GPU recommended (falls back to CPU automatically, though significantly slower)
 
-## Installation
+## Setup
 
-1. Create environment using Anaconda:
+1. Create and activate an environment using Anaconda:
 
-   ```
+   ```bash
    conda create -n expressions python=3.10
    conda activate expressions
-   ```  
-
-3. Install Python libraries:
-
    ```
+
+2. Install Python dependencies:
+
+   ```bash
    pip install -r requirements.txt
    ```
 
-5. Install Ollama:
-
-   Download and install from https://ollama.com/download
+3. Install Ollama from [ollama.com/download](https://ollama.com/download).
 
 ## Running the Pipeline
 
-To launch the application, run the `ui.py` script:
+Launch the Tkinter application:
 
 ```bash
 python ui.py
 ```
 
-## Caution
+## Limitations & Notes
 
-This pipeline is designed to run best on systems with **CUDA-enabled NVIDIA GPUs**.  
-It will fall back to **CPU** automatically if a GPU is not available, but performance may be significantly slower..
-
-
+- **Archived 2025 Prototype:** This repository is an archived MSc dissertation prototype and is no longer actively maintained.
+- **1 FPS Sampling:** Videos are sampled at 1 frame per second.
+- **No Cross-Frame Tracking:** Detections are processed per frame without cross-frame identity tracking.
+- **Dataset Variability:** Accuracy can vary on subtle expression datasets such as RAVDESS.

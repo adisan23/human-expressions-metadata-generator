@@ -9,3 +9,4 @@ fpdf
 matplotlib
 pandas
 scikit-learn
+ollama

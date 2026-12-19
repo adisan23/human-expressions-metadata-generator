@@ -6,7 +6,7 @@ SCRATCHING_DIST_THRESHOLD = 0.25
 MOUTH_OPEN_DIST_THRESHOLD = 0.03
 HAND_RAISE_Y_DIFF_THRESHOLD = 0.07
 MIN_LANDMARK_VISIBILITY = 0.5
-DEBUG_LOGGING = True  # Toggle for printing logs
+DEBUG_LOGGING = False  # Toggle for printing logs
 
 #Gesture Labels
 class Gestures(Enum):

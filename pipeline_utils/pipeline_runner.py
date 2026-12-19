@@ -1,7 +1,7 @@
 import cv2
 import os
 import pathlib
-import numpy as np
+import traceback
 from yolo_utils.yolo_detector import YOLODetector
 
 from mediapipe_utils.mediapipe_detector import (
@@ -31,21 +31,8 @@ from pdf_report_generator import generate_emotion_pdf
 #Set Yolo Confidence
 YOLO_CONFIDENCE = 0.7
 
-#init Yolo detector
-yolo_detector = YOLODetector(confidence=YOLO_CONFIDENCE)
 
-def is_frame_similar(current_frame, last_frame, threshold=15.0):
-    """
-    Check if two frames are visually similar using pixel-wise absolute difference.
-    """
-    if last_frame is None:
-        return False
-    diff = cv2.absdiff(current_frame, last_frame)
-    mean_diff = np.mean(diff)
-    return mean_diff < threshold
-
-
-def pipeline_runner_process_frame(frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir, save_frames):
+def pipeline_runner_process_frame(frame, detectors, clip_detector, yolo_detector, debug_enabled, fps, frame_num, frame_output_dir, save_frames):
    
     result = []
    
@@ -130,12 +117,11 @@ def pipeline_runner_process_video(video_path, debug_enabled, save_frames = False
 
         detectors = mediapipe_detector_init_detectors()
         clip_detector = CLIPDetector()
+        yolo_detector = YOLODetector(confidence=YOLO_CONFIDENCE)
 
         metadata = []
         frame_num = 0
-        #last_clip_caption = None
-        #last_frame = None
-        frame_interval = int(fps)  # Process 1 frame per second
+        frame_interval = max(1, round(fps)) if fps and fps > 0 else 1  # Process 1 frame per second
         
 
         while frame_num < frame_count:
@@ -144,18 +130,14 @@ def pipeline_runner_process_video(video_path, debug_enabled, save_frames = False
             if not ret:
                 break
 
-            #reuse_clip_caption = last_clip_caption if is_frame_similar(frame, last_frame) else None
-
             if save_frames:
                 frame_path = os.path.join(frame_output_dir, f"{frame_num}.jpg")
                 cv2.imwrite(frame_path, frame)
 
             frame_metadata, caption_used = pipeline_runner_process_frame(
-                frame, detectors, clip_detector, debug_enabled, fps, frame_num, frame_output_dir, save_frames
+                frame, detectors, clip_detector, yolo_detector, debug_enabled, fps, frame_num, frame_output_dir, save_frames
             )
 
-            #last_clip_caption = caption_used
-            #last_frame = frame.copy()
             metadata.extend(frame_metadata)
 
             frame_num += frame_interval
@@ -174,4 +156,5 @@ def pipeline_runner_process_video(video_path, debug_enabled, save_frames = False
 
     except Exception as e:
         print(f"Error in pipeline_runner_process_video: {e}")
+        traceback.print_exc()
         return False
